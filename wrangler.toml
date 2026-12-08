@@ -10,7 +10,8 @@ class_name = "MonitorRoom"
 tag = "v1"
 new_sqlite_classes = ["MonitorRoom"]
 
+[triggers]
+crons = ["* * * * *"]
+
 [vars]
-# Укажи свой токен alerts.in.ua и новый пароль админа (или задай через Secrets в панели Cloudflare)
-ALERTS_TOKEN = "50384ea5708d0490af5054940304a4eda4413fbdab2203"
-ADMIN_PASSWORD = "42Adminpassfrommapofdrones42"
+SOURCE_CHANNELS = "shrb_ua,kudy_letyt,eRadarrua,monitoring_zaxid,Ukrainian_Intelligence"
