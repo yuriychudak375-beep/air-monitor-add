@@ -1,0 +1,16 @@
+name = "air-monitor-ws"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "MonitorRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MonitorRoom"]
+
+[vars]
+# Укажи свой токен alerts.in.ua и новый пароль админа (или задай через Secrets в панели Cloudflare)
+ALERTS_TOKEN = "42Adminpassfrommapofdrones42"
+ADMIN_PASSWORD = "ВСТАВЬ_НОВЫЙ_ПАРОЛЬ_АДМИНА"
