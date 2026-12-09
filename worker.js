@@ -671,7 +671,7 @@ export class MonitorRoom {
         bestDist = dist;
         bestMatch = t;
       }
-      clearTargetsByPoints(points) {
+      clearTargetsByPoints(points);
     const CLEAR_RADIUS_KM = 120;
     const now = Date.now();
     const before = this.targets.length;
