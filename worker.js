@@ -422,14 +422,28 @@ function detectCount(text) {
 function detectDirection(text) {
   const t = text.toLowerCase();
   const inv = +(1 / Math.SQRT2).toFixed(4);
-  if (/(північно-схід|пн-сх)/i.test(t)) return { dx: inv, dy: inv };
-  if (/(північно-захід|пн-зх)/i.test(t)) return { dx: -inv, dy: inv };
-  if (/(південно-схід|пд-сх)/i.test(t)) return { dx: inv, dy: -inv };
-  if (/(південно-захід|пд-зх)/i.test(t)) return { dx: -inv, dy: -inv };
-  if (/(на північ|курс північ|північний)/i.test(t)) return { dx: 0, dy: 1 };
-  if (/(на південь|курс південь|південний)/i.test(t)) return { dx: 0, dy: -1 };
-  if (/(на схід|курс схід|східний)/i.test(t)) return { dx: 1, dy: 0 };
-  if (/(на захід|курс захід|західний)/i.test(t)) return { dx: -1, dy: 0 };
+
+  // Диагонали
+  if (/(північно-схід|пн-сх|северо-восток|св)/i.test(t)) return { dx: inv, dy: inv };
+  if (/(північно-захід|пн-зх|северо-запад|сз)/i.test(t)) return { dx: -inv, dy: inv };
+  if (/(південно-схід|пд-сх|юго-восток|юв)/i.test(t)) return { dx: inv, dy: -inv };
+  if (/(південно-захід|пд-зх|юго-запад|юз)/i.test(t)) return { dx: -inv, dy: -inv };
+
+  // Движение «НА ...»
+  if (/(на північ|курс північ|північний|на север|курс север)/i.test(t)) return { dx: 0, dy: 1 };
+  if (/(на південь|курс південь|південний|на юг|курс юг)/i.test(t)) return { dx: 0, dy: -1 };
+  if (/(на схід|курс схід|східний|на восток|курс восток)/i.test(t)) return { dx: 1, dy: 0 };
+  if (/(на захід|курс захід|західний|на запад|курс запад)/i.test(t)) return { dx: -1, dy: 0 };
+
+  // Подход «З / ІЗ / ЗІ / С ...» (идёт со стороны света вглубь)
+  if (/(зі сходу|із сходу|з сходу|с востока)/i.test(t)) return { dx: -1, dy: 0 };
+  if (/(із заходу|з заходу|с запада)/i.test(t)) return { dx: 1, dy: 0 };
+  if (/(з півночі|із півночі|с севера)/i.test(t)) return { dx: 0, dy: -1 };
+  if (/(з півдня|із півдня|с юга)/i.test(t)) return { dx: 0, dy: 1 };
+
+  // Упоминание центра (без жёсткого вектора, если не задан курс)
+  if (/(в центрі|у центр|в центр|по центру|центр)/i.test(t)) return { dx: 0, dy: 0 };
+
   return null;
 }
 
