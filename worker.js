@@ -927,10 +927,38 @@ export class MonitorRoom {
     }
 
     if (data.role === "admin") {
-      if (data.token !== this.env.ADMIN_PASSWORD) {
-        ws.send(JSON.stringify({ type: "error", message: "Невірний пароль адміна" }));
-        return;
+  if (data.token !== this.env.ADMIN_PASSWORD) {
+    ws.send(JSON.stringify({ type: "error", message: "Невірний пароль адміна" }));
+    return;
+  }
+
+  if (data.action === "update" && data.id && data.target) {
+    const target = this.targets.find(function (t) {
+      return t.id === data.id;
+    });
+    if (target) {
+      const now = Date.now();
+      const dtSec = Math.max(0, (now - target.createdAt) / 1000);
+      target.lat0 = target.lat0 + (target.dy || 0) * (target.speed || 0) * dtSec;
+      target.lon0 = target.lon0 + (target.dx || 0) * (target.speed || 0) * dtSec;
+      target.createdAt = now;
+      target.updatedAt = now;
+
+      if (data.target.dx !== undefined) target.dx = Number(data.target.dx);
+      if (data.target.dy !== undefined) target.dy = Number(data.target.dy);
+      if (data.target.speed !== undefined) target.speed = Number(data.target.speed);
+      if (data.target.count !== undefined) target.count = Number(data.target.count);
+      if (data.target.type !== undefined) target.type = data.target.type;
+
+      await this.saveState();
+      if (typeof this.broadcastState === "function") {
+        this.broadcastState();
+      } else if (typeof this.broadcast === "function") {
+        this.broadcast({ type: "state", targets: this.targets });
       }
+    }
+  }
+}
 
       await this.loadState();
 
