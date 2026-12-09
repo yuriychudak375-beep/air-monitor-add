@@ -534,42 +534,56 @@ function detectDirection(text) {
 function findMatchedCities(text) {
   const t = text.toLowerCase();
   const found = [];
+
   for (const point of GEO_POINTS) {
     let minIdx = Infinity;
     for (const k of point.keys) {
       const idx = t.indexOf(k);
-      if (idx !== -1 && idx < minIdx) minIdx = idx;
+      if (idx !== -1 && idx < minIdx) {
+        minIdx = idx;
+      }
     }
     if (minIdx !== Infinity) {
       found.push({ ...point, pos: minIdx });
     }
   }
-  found.sort((a, b) => a.pos - b.pos);
+
+  found.sort(function (a, b) {
+    return a.pos - b.pos;
+  });
+
   return found;
 }
 
 function parsePostToEvents(text, sourceName, postDateMs) {
-  if (!text || text.length < 4) return [];
+  if (!text || text.length < 4) {
+    return [];
+  }
 
   const hasClearOrRecon = /(дорозвідка|доразведк|відбій|чисто)/i.test(text);
   const hasNewThreat = /(нова|ще|додатково|летить|курс|бпла|шахед|shahed|дрон|мопед|гербер|х-101|х-555|х-59|х-69|калібр|kalibr|балістик|іскандер|iskander|кинжал|ракет[аи])/i.test(text);
 
-  // Если сообщение про доразведку / отбой без новой угрозы — снимаем любые авто-цели
   if (hasClearOrRecon && !hasNewThreat) {
     const points = findMatchedCities(text);
-    return [{
-      action: "clear_targets",
-      points,
-      source: sourceName,
-      ts: postDateMs || Date.now()
-    }];
+    return [
+      {
+        action: "clear_targets",
+        points: points,
+        source: sourceName,
+        ts: postDateMs || Date.now()
+      }
+    ];
   }
 
   const type = detectTargetType(text);
-  if (!type) return [];
+  if (!type) {
+    return [];
+  }
 
   const cities = findMatchedCities(text);
-  if (cities.length === 0) return [];
+  if (cities.length === 0) {
+    return [];
+  }
 
   const count = detectCount(text);
   let dir = detectDirection(text);
@@ -581,23 +595,28 @@ function parsePostToEvents(text, sourceName, postDateMs) {
     const dLon = c2.lon - c1.lon;
     const len = Math.hypot(dLat, dLon);
     if (len > 0.05) {
-      dir = { dx: +(dLon / len).toFixed(4), dy: +(dLat / len).toFixed(4) };
+      dir = {
+        dx: +(dLon / len).toFixed(4),
+        dy: +(dLat / len).toFixed(4)
+      };
     }
   }
 
   const primaryCity = cities[0];
-  return [{
-    type,
-    lat: primaryCity.lat,
-    lon: primaryCity.lon,
-    cityName: primaryCity.name,
-    count,
-    dx: dir ? dir.dx : 0,
-    dy: dir ? dir.dy : 0,
-    speed: DEFAULT_SPEEDS[type] || 0.00045,
-    source: sourceName,
-    ts: postDateMs || Date.now()
-  }];
+  return [
+    {
+      type: type,
+      lat: primaryCity.lat,
+      lon: primaryCity.lon,
+      cityName: primaryCity.name,
+      count: count,
+      dx: dir ? dir.dx : 0,
+      dy: dir ? dir.dy : 0,
+      speed: DEFAULT_SPEEDS[type] || 0.00045,
+      source: sourceName,
+      ts: postDateMs || Date.now()
+    }
+  ];
 }
 
 function haversineKm(lat1, lon1, lat2, lon2) {
@@ -671,22 +690,27 @@ export class MonitorRoom {
         bestDist = dist;
         bestMatch = t;
       }
-      clearTargetsByPoints(points);
+        clearTargetsByPoints(points) {
     const CLEAR_RADIUS_KM = 120;
     const now = Date.now();
     const before = this.targets.length;
 
-    this.targets = this.targets.filter((t) => {
-      if (!t.auto) return true; // ручные цели из админки не трогаем
-      if (!points || points.length === 0) return false; // снимаем все авто-цели, если нет точек в тексте
+    this.targets = this.targets.filter(function (t) {
+      if (!t.auto) {
+        return true;
+      }
+      if (!points || points.length === 0) {
+        return false;
+      }
 
       const dtSec = Math.max(0, (now - t.createdAt) / 1000);
       const curLat = t.lat0 + (t.dy || 0) * (t.speed || 0) * dtSec;
       const curLon = t.lon0 + (t.dx || 0) * (t.speed || 0) * dtSec;
 
-      const nearAnyPoint = points.some(
-        (p) => haversineKm(curLat, curLon, p.lat, p.lon) <= CLEAR_RADIUS_KM
-      );
+      const nearAnyPoint = points.some(function (p) {
+        return haversineKm(curLat, curLon, p.lat, p.lon) <= CLEAR_RADIUS_KM;
+      });
+
       return !nearAnyPoint;
     });
 
@@ -695,7 +719,9 @@ export class MonitorRoom {
 
   async ingestPost(postKey, text, sourceName, postDateMs) {
     await this.loadState();
-    if (this.seenPosts[postKey]) return false;
+    if (this.seenPosts[postKey]) {
+      return false;
+    }
     this.seenPosts[postKey] = Date.now();
 
     const events = parsePostToEvents(text, sourceName, postDateMs);
@@ -707,17 +733,22 @@ export class MonitorRoom {
     let mut = false;
     for (const ev of events) {
       if (ev.action === "clear_targets") {
-        if (this.clearTargetsByPoints(ev.points)) mut = true;
+        if (this.clearTargetsByPoints(ev.points)) {
+          mut = true;
+        }
       } else {
         this.mergeAutoEvent(ev);
         mut = true;
       }
     }
-    if (this.pruneExpiredTargets()) mut = true;
+
+    if (this.pruneExpiredTargets()) {
+      mut = true;
+    }
+
     await this.saveState();
     return mut;
-  } 
-    }
+  }
 
     if (bestMatch) {
       // Если новая точка сдвинулась — вычисляем уточнённый вектор движения
