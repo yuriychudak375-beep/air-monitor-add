@@ -385,66 +385,6 @@ const GEO_POINTS = [
   { keys: ["великий березний", "великому березному"], lat: 48.89, lon: 22.46, name: "Великий Березний" }
 ];
 
-function findMatchedCities(text) {
-  const t = text.toLowerCase();
-  const found = [];
-  for (const point of GEO_POINTS) {
-    let minIdx = Infinity;
-    for (const k of point.keys) {
-      const idx = t.indexOf(k);
-      if (idx !== -1 && idx < minIdx) minIdx = idx;
-    }
-    if (minIdx !== Infinity) {
-      found.push({ ...point, pos: minIdx });
-    }
-  }
-  found.sort((a, b) => a.pos - b.pos);
-  return found;
-}
-
-function parsePostToEvents(text, sourceName, postDateMs) {
-  if (!text || text.length < 4) return [];
-  // Режем только явный отбой тревоги, не трогая «дорозвідка»
-  if (/(відбій тривоги|відбій загрози|відбій повітряної)/i.test(text) && !/(нова|ще|додатково|летить|курс)/i.test(text)) {
-    return [];
-  }
-
-  const type = detectTargetType(text);
-  if (!type) return [];
-
-  const cities = findMatchedCities(text);
-  if (cities.length === 0) return [];
-
-  const count = detectCount(text);
-  let dir = detectDirection(text);
-
-  if (!dir && cities.length >= 2) {
-    const c1 = cities[0];
-    const c2 = cities[1];
-    const dLat = c2.lat - c1.lat;
-    const dLon = c2.lon - c1.lon;
-    const len = Math.hypot(dLat, dLon);
-    if (len > 0.05) {
-      dir = { dx: +(dLon / len).toFixed(4), dy: +(dLat / len).toFixed(4) };
-    }
-  }
-
-  const primaryCity = cities[0];
-  return [{
-    type,
-    lat: primaryCity.lat,
-    lon: primaryCity.lon,
-    cityName: primaryCity.name,
-    count,
-    dx: dir ? dir.dx : 0,
-    dy: dir ? dir.dy : 0,
-    speed: DEFAULT_SPEEDS[type] || 0.00045,
-    source: sourceName,
-    ts: postDateMs || Date.now()
-  }];
-}
-
-
 const DEFAULT_SPEEDS = {
   shahed: 0.00045,
   x101: 0.0021,
@@ -496,14 +436,14 @@ function detectDirection(text) {
 function findMatchedCities(text) {
   const t = text.toLowerCase();
   const found = [];
-  for (const city of CITIES) {
+  for (const point of GEO_POINTS) {
     let minIdx = Infinity;
-    for (const k of city.keys) {
+    for (const k of point.keys) {
       const idx = t.indexOf(k);
       if (idx !== -1 && idx < minIdx) minIdx = idx;
     }
     if (minIdx !== Infinity) {
-      found.push({ ...city, pos: minIdx });
+      found.push({ ...point, pos: minIdx });
     }
   }
   found.sort((a, b) => a.pos - b.pos);
@@ -512,8 +452,8 @@ function findMatchedCities(text) {
 
 function parsePostToEvents(text, sourceName, postDateMs) {
   if (!text || text.length < 4) return [];
-  // Игнорируем посты про отбой тревоги
-  if (/(відбій|чисто|дорозвідка)/i.test(text) && !/(нова|ще|додатково|летить|курс)/i.test(text)) {
+  // Режем только явный отбой тревоги, не трогая «дорозвідка»
+  if (/(відбій тривоги|відбій загрози|відбій повітряної)/i.test(text) && !/(нова|ще|додатково|летить|курс)/i.test(text)) {
     return [];
   }
 
@@ -526,7 +466,6 @@ function parsePostToEvents(text, sourceName, postDateMs) {
   const count = detectCount(text);
   let dir = detectDirection(text);
 
-  // Если указаны 2 города подряд (например: "БПЛА з Сумщини на Чернігів / з Ніжина на Київ") — считаем вектор между ними
   if (!dir && cities.length >= 2) {
     const c1 = cities[0];
     const c2 = cities[1];
