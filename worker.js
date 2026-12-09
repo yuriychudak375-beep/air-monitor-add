@@ -550,9 +550,19 @@ function findMatchedCities(text) {
 
 function parsePostToEvents(text, sourceName, postDateMs) {
   if (!text || text.length < 4) return [];
-  // Режем только явный отбой тревоги, не трогая «дорозвідка»
-  if (/(відбій тривоги|відбій загрози|відбій повітряної)/i.test(text) && !/(нова|ще|додатково|летить|курс)/i.test(text)) {
-    return [];
+
+  const hasClearOrRecon = /(дорозвідка|доразведк|відбій|чисто)/i.test(text);
+  const hasNewThreat = /(нова|ще|додатково|летить|курс|бпла|шахед|shahed|дрон|мопед|гербер|х-101|х-555|х-59|х-69|калібр|kalibr|балістик|іскандер|iskander|кинжал|ракет[аи])/i.test(text);
+
+  // Если сообщение про доразведку / отбой без новой угрозы — снимаем любые авто-цели
+  if (hasClearOrRecon && !hasNewThreat) {
+    const points = findMatchedCities(text);
+    return [{
+      action: "clear_targets",
+      points,
+      source: sourceName,
+      ts: postDateMs || Date.now()
+    }];
   }
 
   const type = detectTargetType(text);
@@ -661,6 +671,52 @@ export class MonitorRoom {
         bestDist = dist;
         bestMatch = t;
       }
+      clearTargetsByPoints(points) {
+    const CLEAR_RADIUS_KM = 120;
+    const now = Date.now();
+    const before = this.targets.length;
+
+    this.targets = this.targets.filter((t) => {
+      if (!t.auto) return true; // ручные цели из админки не трогаем
+      if (!points || points.length === 0) return false; // снимаем все авто-цели, если нет точек в тексте
+
+      const dtSec = Math.max(0, (now - t.createdAt) / 1000);
+      const curLat = t.lat0 + (t.dy || 0) * (t.speed || 0) * dtSec;
+      const curLon = t.lon0 + (t.dx || 0) * (t.speed || 0) * dtSec;
+
+      const nearAnyPoint = points.some(
+        (p) => haversineKm(curLat, curLon, p.lat, p.lon) <= CLEAR_RADIUS_KM
+      );
+      return !nearAnyPoint;
+    });
+
+    return this.targets.length !== before;
+  }
+
+  async ingestPost(postKey, text, sourceName, postDateMs) {
+    await this.loadState();
+    if (this.seenPosts[postKey]) return false;
+    this.seenPosts[postKey] = Date.now();
+
+    const events = parsePostToEvents(text, sourceName, postDateMs);
+    if (events.length === 0) {
+      await this.saveState();
+      return false;
+    }
+
+    let mut = false;
+    for (const ev of events) {
+      if (ev.action === "clear_targets") {
+        if (this.clearTargetsByPoints(ev.points)) mut = true;
+      } else {
+        this.mergeAutoEvent(ev);
+        mut = true;
+      }
+    }
+    if (this.pruneExpiredTargets()) mut = true;
+    await this.saveState();
+    return mut;
+  } 
     }
 
     if (bestMatch) {
